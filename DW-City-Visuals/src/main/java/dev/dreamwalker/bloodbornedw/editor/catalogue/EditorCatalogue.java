@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import dev.dreamwalker.bloodbornedw.architecture.CatalogueMigration;
 import dev.dreamwalker.bloodbornedw.architecture.RemainingArchitecture;
 import dev.dreamwalker.bloodbornedw.composite.FenceCatalogue;
+import dev.dreamwalker.bloodbornedw.composite.GridCubePlacement;
 import dev.dreamwalker.bloodbornedw.composite.InvisibleSourceCarrierV127;
 import dev.dreamwalker.bloodbornedw.composite.NativeGridBridge;
 import dev.dreamwalker.bloodbornedw.composite.SourceFallbackCarrierV1271;
@@ -206,6 +207,7 @@ public final class EditorCatalogue {
         for (ItemStack stack : FenceCatalogue.specialItems()) {
             if (variants.add(key(stack))) items.add(stack);
         }
+        for (ItemStack stack : GridCubePlacement.catalogueAdditions(items)) add(items, variants, stack);
         String brush = Registries.ITEM.getId(CityEditorServer.BRUSH).toString();
         if (ids.add(brush)) items.add(new ItemStack(CityEditorServer.BRUSH));
         original.remove(brush);

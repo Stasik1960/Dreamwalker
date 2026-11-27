@@ -56,13 +56,19 @@ tasks.register('windowPlacementJar', Jar) {
     dependsOn tasks.named('compileClientJava')
     from(sourceSets.main.output.classesDirs) {
         include 'dev/dreamwalker/bloodbornedw/composite/PlacementRotation.class'
-        include 'dev/dreamwalker/bloodbornedw/composite/overlaymixin/CompactPlacementRotationMixin.class'
+        include 'dev/dreamwalker/bloodbornedw/composite/GridCubePlacement*.class'
+        include 'dev/dreamwalker/bloodbornedw/composite/overlaymixin/CompactPlacementRotationMixin*.class'
+        include 'dev/dreamwalker/bloodbornedw/composite/overlaymixin/GridCubeUseMixin.class'
+        include 'dev/dreamwalker/bloodbornedw/composite/overlaymixin/GridCubeArtMixin.class'
+        include 'dev/dreamwalker/bloodbornedw/editor/catalogue/EditorCatalogue*.class'
+        include 'dw-altvisual-overlay-refmap.json'
         include 'dev/dreamwalker/bloodbornedw/composite/overlaymixin/CompositePlacementRotationMixin.class'
         include 'dev/dreamwalker/bloodbornedw/composite/overlaymixin/LadderPlacementRotationMixin.class'
         include 'dev/dreamwalker/bloodbornedw/composite/overlaymixin/RpPlacementRotationMixin.class'
         include 'dev/dreamwalker/bloodbornedw/composite/overlaymixin/PrototypeFenceMixin.class'
         include 'dev/dreamwalker/bloodbornedw/composite/studiomixin/StudioCompositeMixin.class'
         include 'dev/dreamwalker/bloodbornedw/composite/studiomixin/StudioImportedOutlineMixin.class'
+        include 'dev/dreamwalker/bloodbornedw/composite/studiomixin/StudioOrdinaryPlacementMixin.class'
         include 'dev/dreamwalker/bloodbornedw/composite/AutoStoneFence*.class'
         include 'dev/dreamwalker/bloodbornedw/tool/mixin/ImportedFenceWallModeMixin.class'
         include 'dev/dreamwalker/bloodbornedw/tool/ActorPatrol*.class'
@@ -73,6 +79,11 @@ tasks.register('windowPlacementJar', Jar) {
     }
     from(sourceSets.client.output.classesDirs) {
         include 'dev/dreamwalker/bloodbornedw/tool/DebugModels*.class'
+        include 'dev/dreamwalker/bloodbornedw/visual/ExcaliburVisualPack.class'
+        include 'dev/dreamwalker/bloodbornedw/visual/mixin/ExcaliburVisualPackMixin.class'
+        include 'dev/dreamwalker/bloodbornedw/visual/mixin/GridCubeHandMixin.class'
+        include 'dev/dreamwalker/bloodbornedw/tool/NoCollideKeyClient.class'
+        include 'client-dw-altvisual-overlay-refmap.json'
         include 'dev/dreamwalker/bloodbornedw/tool/mixin/NativePhysicalShiftMixin.class'
         include 'dev/dreamwalker/bloodbornedw/tool/mixin/SingleClickMixin.class'
     }

@@ -8,7 +8,8 @@ public final class PlacementRotation {
     private PlacementRotation() {}
 
     public static boolean diagonal(ItemPlacementContext context) {
-        return context.getPlayer() != null && context.getPlayer().isSneaking();
+        return GridCubePlacement.isCube(context.getStack()) ? GridCubePlacement.diagonal(context.getStack())
+                : context.getPlayer() != null && context.getPlayer().isSneaking();
     }
 
     public static int yaw(float degrees, ItemPlacementContext context) {

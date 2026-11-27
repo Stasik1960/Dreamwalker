@@ -24,11 +24,16 @@ public record ToolTarget(Kind kind,String dimension,UUID uuid,long root,String r
     public String key(){return kind+"|"+dimension+"|"+(kind==Kind.BLOCK?root:uuid);}
     public static boolean modRegistry(Identifier id){return id!=null&&(id.getNamespace().equals("bloodborne_dw")||id.getNamespace().equals("bloodborne_rp"));}
     public boolean modTarget(MinecraftServer server){
-        if(kind==Kind.RP||kind==Kind.ENTITY){var entity=entity(server);return entity!=null&&modRegistry(Registries.ENTITY_TYPE.getId(entity.getType()));}
+        if(kind==Kind.RP||kind==Kind.ENTITY){
+            var entity=entity(server);
+            return entity!=null&&(modRegistry(Registries.ENTITY_TYPE.getId(entity.getType()))
+                    ||kind==Kind.ENTITY&&StageDirectorActors.supports(entity));
+        }
         return modRegistry(Identifier.tryParse(registry));
     }
     public static ToolTarget entity(Entity entity){
-        if(entity instanceof PlayerEntity||!modRegistry(Registries.ENTITY_TYPE.getId(entity.getType())))return null;
+        if(entity instanceof PlayerEntity||(!modRegistry(Registries.ENTITY_TYPE.getId(entity.getType()))
+                &&!StageDirectorActors.supports(entity)))return null;
         return new ToolTarget(entity instanceof RpObjectEntity?Kind.RP:Kind.ENTITY,
             entity.getWorld().getRegistryKey().getValue().toString(),entity.getUuid(),entity.getBlockPos().asLong(),
             entity instanceof RpObjectEntity rp?rp.assetId():Registries.ENTITY_TYPE.getId(entity.getType()).toString());

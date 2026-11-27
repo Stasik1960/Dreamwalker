@@ -23,6 +23,24 @@ FORMS_CONFIG = "bloodborne_dw.distinct-forms.mixins.json"
 FORMS_REFMAP = "bloodborne_dw.distinct-forms.refmap.json"
 BUILDING_CONFIG = "bloodborne_dw.building-fixes.mixins.json"
 BUILDING_REFMAP = "bloodborne_dw.building-fixes.refmap.json"
+CITY_VISUALS_CONFIG = "dw-city-visuals.mixins.json"
+PLACEMENT_CONFIG = "dw-placement-rotation.mixins.json"
+EXCALIBUR_MIXIN = "ExcaliburVisualPackMixin"
+EXCALIBUR_CLASSES = {ROOT + "visual/ExcaliburVisualPack.class", ROOT + "visual/mixin/" + EXCALIBUR_MIXIN + ".class"}
+GRID_CUBE = ROOT + "composite/GridCubePlacement.class"
+GRID_CUBE_CLASSES = {
+    GRID_CUBE,
+    ROOT + "composite/overlaymixin/CompactPlacementRotationMixin.class",
+    ROOT + "composite/overlaymixin/CompactPlacementRotationMixin$1.class",
+    ROOT + "composite/overlaymixin/GridCubeUseMixin.class",
+    ROOT + "composite/overlaymixin/GridCubeArtMixin.class",
+    ROOT + "composite/studiomixin/StudioOrdinaryPlacementMixin.class",
+    ROOT + "editor/catalogue/EditorCatalogue.class",
+    ROOT + "editor/catalogue/EditorCatalogue$AuthoredFamily.class",
+    ROOT + "editor/catalogue/EditorCatalogue$Category.class",
+    ROOT + "visual/mixin/GridCubeHandMixin.class",
+    ROOT + "tool/NoCollideKeyClient.class",
+}
 WORLDEDIT_MIXINS = (
     "WorldEditSelectionRefreshMixin",
     "WorldEditAirEditMixin",
@@ -69,6 +87,23 @@ def mixin_resources(build, config_name, refmap_name, build_refmap):
     }
     config["refmap"] = refmap_name
     return {config_name: encoded(config), refmap_name: encoded(refmap)}, classes
+
+
+def overlay_mixin_resources(release, overlay, config_name, side, mixins, unmapped=()):
+    config = json.loads(release.read(config_name))
+    refmap_name = config["refmap"]
+    refmap = json.loads(release.read(refmap_name))
+    updated_refmap = json.loads(overlay.read(refmap_name))
+    for mixin in mixins:
+        mixin_path = config["package"].replace(".", "/") + "/" + mixin
+        if mixin not in unmapped:
+            refmap["mappings"][mixin_path] = updated_refmap["mappings"][mixin_path]
+            for namespace, mappings in updated_refmap.get("data", {}).items():
+                if mixin_path in mappings:
+                    refmap.setdefault("data", {}).setdefault(namespace, {})[mixin_path] = mappings[mixin_path]
+        if mixin not in config[side]:
+            config[side].append(mixin)
+    return {config_name: config, refmap_name: refmap}
 
 
 def connected_fence_resources(release, replacements):
@@ -146,15 +181,51 @@ def main():
         replacements.update(connected_fence_resources(release, replacements))
         visual_resources = Path(__file__).resolve().parents[2] / "DW-City-Visuals/src/main/resources"
         binary_replacements = {PROTOTYPE_CONNECTIONS: build.read(PROTOTYPE_CONNECTIONS)}
+        no_collide = ROOT + "architecture/NoCollidePlacement"
+        binary_replacements[no_collide + ".class"] = build.read(no_collide + ".class")
+        for name in build.namelist():
+            if name.startswith(no_collide + "$") and name.endswith(".class"):
+                if name in release.namelist():
+                    binary_replacements[name] = build.read(name)
+                else:
+                    added[name] = build.read(name)
+        tool_target = ROOT + "tool/ToolTarget.class"
+        stage_actors = ROOT + "tool/StageDirectorActors.class"
+        if stage_actors in build.namelist():
+            binary_replacements[tool_target] = build.read(tool_target)
+            added[stage_actors] = build.read(stage_actors)
         with ZipFile(args.window_placement) as overlay:
-            for name in overlay.namelist():
+            overlay_names = overlay.namelist()
+            client_mixins = []
+            excalibur_classes = EXCALIBUR_CLASSES.intersection(overlay_names)
+            if excalibur_classes:
+                if excalibur_classes != EXCALIBUR_CLASSES:
+                    parser.error("incomplete Excalibur classes in the window/placement overlay")
+                client_mixins.append(EXCALIBUR_MIXIN)
+            if GRID_CUBE in overlay_names:
+                missing = GRID_CUBE_CLASSES.difference(overlay_names)
+                if missing:
+                    parser.error("incomplete grid cube overlay: " + ", ".join(sorted(missing)))
+                replacements.update(overlay_mixin_resources(release, overlay, PLACEMENT_CONFIG, "mixins",
+                                                           ("GridCubeUseMixin", "GridCubeArtMixin"),
+                                                           unmapped=("GridCubeArtMixin",)))
+                client_mixins.append("GridCubeHandMixin")
+            if client_mixins:
+                replacements.update(overlay_mixin_resources(release, overlay, CITY_VISUALS_CONFIG,
+                                                           "client", client_mixins))
+            for name in overlay_names:
                 if name.endswith(".class"):
                     if name in release.namelist():
                         binary_replacements[name] = overlay.read(name)
                     elif name in (NATIVE_SHIFT_MIXIN, ROOT + "tool/mixin/ImportedFenceWallModeMixin.class",
                                   ROOT + "tool/mixin/RpMobPatrolMixin.class", ROOT + "tool/DebugModels$Pose.class",
                                   ROOT + "tool/DebugToolModes$PatrolSelection.class") \
-                            or name.startswith((ROOT + "composite/AutoStoneFence$", ROOT + "tool/ActorPatrol")):
+                            or name in EXCALIBUR_CLASSES \
+                            or name in GRID_CUBE_CLASSES \
+                            or name.startswith((ROOT + "composite/AutoStoneFence$", ROOT + "tool/ActorPatrol",
+                                                ROOT + "composite/GridCubePlacement$",
+                                                ROOT + "composite/overlaymixin/CompactPlacementRotationMixin$",
+                                                ROOT + "editor/catalogue/EditorCatalogue$")):
                         added[name] = overlay.read(name)
                     else:
                         parser.error("unexpected window/placement overlay class " + name)

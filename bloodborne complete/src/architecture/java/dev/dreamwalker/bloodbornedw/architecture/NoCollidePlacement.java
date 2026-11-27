@@ -31,7 +31,7 @@ public final class NoCollidePlacement {
                 if(player.getMainHandStack().getItem() instanceof DwUtilityBlocks.MarkerItem){
                     invalidate(player);context.getSource().sendError(Text.literal("DW-барьер и DW-свет всегда игнорируют пересечения при установке; команда для них не используется."));return 0;
                 }
-                if(!arm(player)){context.getSource().sendError(Text.literal("Нужен размещаемый блок Dreamwalker BB в основной руке."));return 0;}
+                if(!arm(player)){context.getSource().sendError(Text.literal("Нужен блок DreamWalker или обычный размещаемый блок в основной руке."));return 0;}
                 context.getSource().sendFeedback(()->Text.literal("Этот предмет может размещаться с пересечением блоков, пока остаётся в основной руке. Удаление из руки или смена слота сбросит разрешение."),false);return 1;
             }))));
         ServerTickEvents.END_SERVER_TICK.register(server->LEASES.entrySet().removeIf(entry->{
@@ -46,13 +46,23 @@ public final class NoCollidePlacement {
         if(!Set.of("bloodborne_dw","bloodborne_rp").contains(id.getNamespace()))return false;
         return stack.getItem() instanceof BlockItem||ObjectRegistry.isPlacementItem(stack);
     }
+    /** Plain BlockItems use vanilla single-cell placement; specialised placement items keep their own rules. */
+    public static boolean isOrdinaryPlacement(ItemStack stack) {
+        return !stack.isEmpty() && stack.getItem().getClass() == BlockItem.class && !isModPlacement(stack);
+    }
+
+    private static boolean isLeasable(ItemStack stack) {
+        return isModPlacement(stack) || isOrdinaryPlacement(stack);
+    }
+
     public static boolean arm(ServerPlayerEntity player){
-        if(!isModPlacement(player.getMainHandStack())){invalidate(player);return false;}
+        if(!isLeasable(player.getMainHandStack())){invalidate(player);return false;}
         LEASES.put(player.getUuid(),new Lease(player.getMainHandStack(),player.getInventory().selectedSlot));return true;
     }
     private static boolean valid(PlayerEntity player,Lease lease){
-        return player.isAlive()&&player.getInventory().selectedSlot==lease.slot&&player.getMainHandStack()==lease.stack&&isModPlacement(lease.stack);
+        return player.isAlive()&&player.getInventory().selectedSlot==lease.slot&&player.getMainHandStack()==lease.stack&&isLeasable(lease.stack);
     }
+
     public static boolean armed(PlayerEntity player){
         // Integrated client and server share statics, but never their ItemStack objects.
         // Client prediction must not invalidate a server's actual-stack lease.
@@ -78,7 +88,7 @@ public final class NoCollidePlacement {
         return new ItemPlacementContext(context){@Override public BlockPos getBlockPos(){return anchor==null?super.getBlockPos():anchor;}
             @Override public boolean canPlace(){return getWorld().getBlockState(getBlockPos()).canReplace(this);}};
     }
-    public static boolean enter(PlayerEntity player){if(!armed(player))return false;DEPTH.set(DEPTH.get()+1);return true;}
+    public static boolean enter(PlayerEntity player){if(!armed(player)||!isModPlacement(player.getMainHandStack()))return false;DEPTH.set(DEPTH.get()+1);return true;}
     public static void exit(PlayerEntity player,boolean entered,boolean accepted){if(!entered)return;int next=DEPTH.get()-1;if(next<0)throw new IllegalStateException("Unbalanced no-collide placement");DEPTH.set(next);armed(player);}
     public static <T> T forOwner(UUID uuid,Supplier<T> operation){UUID before=OWNER.get();OWNER.set(uuid);try{return operation.get();}finally{if(before==null)OWNER.remove();else OWNER.set(before);}}
     public static ActionResult place(ItemPlacementContext context,Supplier<ActionResult> operation){
