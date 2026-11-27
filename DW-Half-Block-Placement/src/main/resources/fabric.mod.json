@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "dw_half_block_placement",
+  "version": "${version}",
+  "name": "DreamWalker Half-Block Placement",
+  "description": "Places selected construction blocks flush with slab faces.",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.dreamwalker.halfblock.HalfBlockMod"],
+    "client": ["dev.dreamwalker.halfblock.client.HalfBlockClient"]
+  },
+  "mixins": ["dw_half_block_placement.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.16.10",
+    "fabric-api": ">=0.92.12",
+    "minecraft": "=1.20.1",
+    "java": ">=17"
+  }
+}
