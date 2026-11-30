@@ -71,19 +71,6 @@ def unit(direction):
     return direction / np.linalg.norm(direction)
 
 
-def shortest_turn(from_vector, to_vector):
-    a,b=unit(from_vector),unit(to_vector)
-    cross=np.cross(a,b)
-    out=np.eye(4)
-    cos=float(a@b)
-    if cos < -.99999:
-        raise ValueError('Unexpected backwards aim; check the model axis')
-    x,y,z=cross
-    skew=np.array([[0,-z,y],[z,0,-x],[-y,x,0]])
-    out[:3,:3]+=skew+skew@skew/(1+cos)
-    return out
-
-
 def bio_eye_pose(view, eye):
     # RenderBiogun multiplies its forward translations after Rx(180), Ry(-45)
     # and a scale of two. At rest recoil progress is zero.
@@ -100,31 +87,32 @@ def bio_eye_pose(view, eye):
     return eye @ native @ turn(0,180)
 
 
-def centered_aim(base, target, points, muzzle=None):
+def orient_barrel(base, authored, points, muzzle=None):
+    """Nudge the authored raised pose inward while leaving its placement intact."""
+    axis = int(np.argmax(np.ptp(points, axis=0) * np.abs(base[2, :3])))
+    forward = np.eye(3)[axis] * (-1 if base[2, axis] > 0 else 1)
     if muzzle is None:
-        # Use the long model axis and its previously visible forward end.
-        extent=np.ptp(points,axis=0)
-        axis=int(np.argmax(extent*np.abs(base[2,:3])))
-        direction=np.eye(3)[axis]*(-1 if base[2,axis]>0 else 1)
-        projection=points@direction
-        tip=points[projection>=np.max(projection)-max(.001,np.ptp(projection)*.055)]
-        muzzle=np.median(tip,axis=0)
-    else:
-        # The catalog's measured muzzle fixes the axial direction. Use the
-        # native fore/aft axis to avoid treating a pistol grip as a second sight.
-        axis=int(np.argmax(np.ptp(points,axis=0)*np.abs(base[2,:3])))
-        direction=np.eye(3)[axis]*(-1 if base[2,axis]>0 else 1)
-    tip=point(target,muzzle)
-    # The muzzle is slightly below the crosshair. Aim its axis through the
-    # center of the screen at 5 blocks while keeping the rear off the camera.
-    if tip[2]>-.15:
-        target=move((0,0,-.17-tip[2]))@target
-        tip=point(target,muzzle)
-    vertical=-min(.065,abs(tip[2])*.1)
-    target=move((-tip[0],vertical-tip[1],0))@target
-    tip=point(target,muzzle)
-    change=shortest_turn(target[:3,:3]@direction,np.array([0,0,-5.])-tip)
-    return move(tip)@change@move(-tip)@target, muzzle, direction
+        along = points @ forward
+        front = points[along >= np.max(along) - max(.001, np.ptp(along) * .055)]
+        muzzle = np.median(front, axis=0)
+
+    tip = point(authored, muzzle)
+    facing = authored[:3, :3] @ forward
+    adjustment = 0.
+    if abs(tip[0]) > .035:
+        inward = math.copysign(1., tip[0])
+        heading = math.degrees(math.atan2(-facing[0], -facing[2]))
+        preferred = min(4., abs(tip[0]) * 8.)
+        adjustment = inward * min(6., max(0., preferred - inward * heading))
+
+    result = authored.copy()
+    # Rotate the three basis columns about the held model's origin. Its
+    # translation, pitch and size are supplied by the editor export.
+    result[:3, :3] = turn(1, adjustment)[:3, :3] @ authored[:3, :3]
+    assert np.array_equal(result[:, 3], authored[:, 3])
+    assert np.allclose(result[:3, :3].T @ result[:3, :3], authored[:3, :3].T @ authored[:3, :3])
+    return result, dict(yawAdjustment=adjustment, tip=point(result, muzzle).tolist(),
+                        direction=unit(result[:3, :3] @ forward).tolist())
 
 
 def third_mount(pitch,yaw=0):
@@ -223,8 +211,8 @@ def run(args):
                 changed[3]=move(palm)@turn(0,-29)@turn(1,-6)@scale((.75,)*3)@move(-grip)
                 mounts[3]=paper_mount
             if (short is not None and short not in WEST_MELEE and not short.startswith('bow_')) or (short is None and identity not in STOCK_MELEE):
-                changed[1],tip,forward=centered_aim(base[1],changed[1],geometry,(stock.get(identity) or {}).get('muzzle'))
-                audit.append(dict(id=game_id,tip=point(changed[1],tip).tolist(),direction=unit(changed[1][:3,:3]@forward).tolist()))
+                changed[1],review=orient_barrel(base[1],changed[1],geometry,(stock.get(identity) or {}).get('muzzle'))
+                audit.append(dict(id=game_id,**review))
             def correct(serial):
                 matrices=np.asarray([float(x) for x in serial.split()]).reshape(4,16)
                 results=[]
@@ -256,25 +244,18 @@ def run(args):
             editor_poses[game_id]={}
             for view in VIEWS:
                 base=matrix(row['poseMatrices'][view])
-                exact=game_id in native_tech
-                if identity=='tg_biogun' and view.startswith('first'):
-                    base=bio_eye_pose(view,eye)
-                    exact=True
+                # Bio Gun's native renderer basis differs from the editor's
+                # preview. Use it as the source basis, preserving the user's
+                # exported pose as the destination.
+                bio_first = identity=='tg_biogun' and view.startswith('first')
+                source_pose = bio_eye_pose(view,eye) if bio_first else base
                 changed=base@delta(changes.get(view,NEUTRAL))
                 if view=='firstRaised' and not identity.endswith(('frag_grenade','stiel_granate')) and renderer!='RenderGrenade' and not identity.startswith(('tg_chainsaw','tg_power_hammer')):
-                    changed,tip,forward=centered_aim(base,changed,vertices(read_asset(z,row)))
-                    if identity=='tg_biogun':
-                        # The native model is over two blocks long. Keep its rear
-                        # clear of the eye plane when moving it onto the aim line.
-                        front=point(changed,tip)
-                        anchor=np.array([0.,-.10,-1.02])
-                        rotate=shortest_turn(changed[:3,:3]@forward,np.array([0,0,-5.])-anchor)
-                        changed=move(anchor)@rotate@scale((.42,)*3)@move(-front)@changed
-                    audit.append(dict(id=game_id,tip=point(changed,tip).tolist(),direction=unit(changed[:3,:3]@forward).tolist(),
-                                      extracted_native=exact))
+                    changed,review=orient_barrel(base,changed,vertices(read_asset(z,row)))
+                    audit.append(dict(id=game_id,extracted_native=bio_first or game_id in native_tech,**review))
                 editor_poses[game_id][view]=changed.flatten(order='F').tolist()
                 mount=dict(zip(VIEWS,(eye,eye,low,high)))[view]
-                correction.extend((np.linalg.inv(mount)@changed@np.linalg.inv(base)@mount).flatten(order='F'))
+                correction.extend((np.linalg.inv(mount)@changed@np.linalg.inv(source_pose)@mount).flatten(order='F'))
             tech_corrections.append('\t'.join((identity,numbers(correction))))
         DATA.mkdir(exist_ok=True)
         write_json(DATA/'active.json',{'rows':[r for r in active if 'HandmadeGuns:'+r['id'] in keep]})
@@ -289,7 +270,8 @@ def run(args):
         (RESOURCES/'actions.tsv').write_text('\n'.join(line for line in timings if 'HandmadeGuns:'+line.split('\t')[0] in keep)+'\n',encoding='utf8')
         if len(keep)!=len(correction_lines)+len(tech_corrections):
             raise ValueError('Some retained items have no runtime catalog')
-        print(f'{len(keep)} retained, {len(items)-len(keep)} removed, {len(audit)} aimed')
+        print(f'{len(keep)} retained, {len(items)-len(keep)} removed, '
+              f'{sum(row["yawAdjustment"] != 0 for row in audit)} barrel directions adjusted')
         print('TechGun native-pose estimates:',[a['id'] for a in audit if a.get('extracted_native') is False])
 
 
