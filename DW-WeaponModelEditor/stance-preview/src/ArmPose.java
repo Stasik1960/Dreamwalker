@@ -12,6 +12,8 @@ public final class ArmPose {
   float pitch=m.field_78116_c.field_78795_f-(float)Math.PI/2;
   float yaw=m.field_78116_c.field_78796_g;
   Catalog entry=Sample.entry(s);
+  // Leave the vanilla biped attack pose intact during melee swings.
+  if(Actions.melee(entry) && m.field_78095_p>0) return;
   boolean reading="dw_wildwest_newspaper".equals(entry.id);
   if(reading){
    pitch-=(float)Math.toRadians(14);
