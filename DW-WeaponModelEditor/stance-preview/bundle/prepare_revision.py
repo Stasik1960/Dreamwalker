@@ -84,6 +84,22 @@ def shortest_turn(from_vector, to_vector):
     return out
 
 
+def bio_eye_pose(view, eye):
+    # RenderBiogun multiplies its forward translations after Rx(180), Ry(-45)
+    # and a scale of two. At rest recoil progress is zero.
+    native = turn(0,180) @ turn(1,-45) @ scale((2,2,2)) @ move((0,-.35,-.4))
+    if view == 'firstRelaxed':
+        axis = np.array([1.,0.,1.]) / math.sqrt(2)
+        x,y,z = axis
+        skew = np.array([[0,-z,y],[z,0,-x],[-y,x,0]])
+        angle = math.radians(-14)
+        lean = np.eye(4)
+        lean[:3,:3] += math.sin(angle)*skew + (1-math.cos(angle))*(skew@skew)
+        native = move((.08,-.10,.02)) @ lean @ turn(1,62) @ native
+    # The editor's standalone mesh has Rx(180) baked into its vertices.
+    return eye @ native @ turn(0,180)
+
+
 def centered_aim(base, target, points, muzzle=None):
     if muzzle is None:
         # Use the long model axis and its previously visible forward end.
@@ -240,11 +256,22 @@ def run(args):
             editor_poses[game_id]={}
             for view in VIEWS:
                 base=matrix(row['poseMatrices'][view])
+                exact=game_id in native_tech
+                if identity=='tg_biogun' and view.startswith('first'):
+                    base=bio_eye_pose(view,eye)
+                    exact=True
                 changed=base@delta(changes.get(view,NEUTRAL))
                 if view=='firstRaised' and not identity.endswith(('frag_grenade','stiel_granate')) and renderer!='RenderGrenade' and not identity.startswith(('tg_chainsaw','tg_power_hammer')):
                     changed,tip,forward=centered_aim(base,changed,vertices(read_asset(z,row)))
+                    if identity=='tg_biogun':
+                        # The native model is over two blocks long. Keep its rear
+                        # clear of the eye plane when moving it onto the aim line.
+                        front=point(changed,tip)
+                        anchor=np.array([0.,-.10,-1.02])
+                        rotate=shortest_turn(changed[:3,:3]@forward,np.array([0,0,-5.])-anchor)
+                        changed=move(anchor)@rotate@scale((.42,)*3)@move(-front)@changed
                     audit.append(dict(id=game_id,tip=point(changed,tip).tolist(),direction=unit(changed[:3,:3]@forward).tolist(),
-                                      extracted_native=game_id in native_tech))
+                                      extracted_native=exact))
                 editor_poses[game_id][view]=changed.flatten(order='F').tolist()
                 mount=dict(zip(VIEWS,(eye,eye,low,high)))[view]
                 correction.extend((np.linalg.inv(mount)@changed@np.linalg.inv(base)@mount).flatten(order='F'))

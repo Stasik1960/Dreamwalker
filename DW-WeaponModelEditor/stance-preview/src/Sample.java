@@ -63,10 +63,15 @@ public class Sample {
             event.success = event.success || new ItemStack(net.minecraft.init.Items.field_151051_r).func_150998_b(event.block);
     }
     @SubscribeEvent public void use(PlayerInteractEvent event) {
-        if (event.action == PlayerInteractEvent.Action.LEFT_CLICK_BLOCK) return;
+        // A canceled client-side block interaction never sends the placement packet.
+        if (event.action == PlayerInteractEvent.Action.LEFT_CLICK_BLOCK || event.entityPlayer.field_70170_p.field_72995_K) return;
         ItemStack stack = event.entityPlayer.func_70694_bm();
         if (PlacedWeaponBlocks.tryPlace(event.entityPlayer, stack, event)) { event.setCanceled(true); return; }
-        if (event.entityPlayer.field_70170_p.field_72995_K) return;
+        // Vanilla may send an air-use packet after the same block-use click.
+        if (event.entityPlayer.func_70093_af() && PlacedWeaponBlocks.isPropItem(stack)) {
+            event.setCanceled(true);
+            return;
+        }
         if (!selected(stack)) return;
         if (stack.func_77978_p() == null) {
             Item item = stack.func_77973_b();

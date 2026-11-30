@@ -10,7 +10,9 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.BlockSnapshot;
 import net.minecraftforge.common.util.ForgeDirection;
+import net.minecraftforge.event.ForgeEventFactory;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 
 /** Server-side placement and ordinary block drops for the decorative props. */
@@ -24,20 +26,35 @@ public final class PlacedWeaponBlocks {
         GameRegistry.registerBlock(newspaper, "placed_newspaper");
         GameRegistry.registerTileEntity(PropTile.class, "dw_placed_weapon");
     }
-    public static boolean tryPlace(EntityPlayer player, ItemStack stack, PlayerInteractEvent event) {
-        if (stack == null || !player.func_70093_af() || event.action != PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK) return false;
+    private static Block propFor(ItemStack stack) {
+        if (stack == null) return null;
         String id = Item.field_150901_e.func_148750_c(stack.func_77973_b());
-        Block block = "HandmadeGuns:dw_wildwest_gatling".equals(id) ? gatling :
-                      "HandmadeGuns:dw_wildwest_newspaper".equals(id) ? newspaper : null;
+        return "HandmadeGuns:dw_wildwest_gatling".equals(id) ? gatling :
+               "HandmadeGuns:dw_wildwest_newspaper".equals(id) ? newspaper : null;
+    }
+
+    static boolean isPropItem(ItemStack stack) { return propFor(stack) != null; }
+
+    public static boolean tryPlace(EntityPlayer player, ItemStack stack, PlayerInteractEvent event) {
+        if (!player.func_70093_af() || event.action != PlayerInteractEvent.Action.RIGHT_CLICK_BLOCK) return false;
+        Block block = propFor(stack);
         if (block == null) return false;
+
         World world = player.field_70170_p;
-        if (!world.field_72995_K && event.face == 1 && event.y < 255 &&
-            world.func_147439_a(event.x, event.y, event.z).isSideSolid(world, event.x, event.y, event.z, ForgeDirection.UP) &&
-            player.func_82247_a(event.x, event.y + 1, event.z, event.face, stack) &&
-            world.func_147472_a(block, event.x, event.y + 1, event.z, false, 1, player, stack)) {
+        int x = event.x, y = event.y + 1, z = event.z;
+        if (!world.field_72995_K && event.face == 1 && y < 256 &&
+            world.func_147439_a(x, y - 1, z).isSideSolid(world, x, y - 1, z, ForgeDirection.UP) &&
+            player.func_82247_a(x, y, z, event.face, stack) &&
+            world.func_147472_a(block, x, y, z, false, 1, player, stack)) {
             int direction = ((int)Math.floor(player.field_70177_z * 4.0F / 360.0F + 0.5D)) & 3;
-            if (world.func_147465_d(event.x, event.y + 1, event.z, block, direction, 3) && !player.field_71075_bZ.field_75098_d) {
-                --stack.field_77994_a;
+            BlockSnapshot before = BlockSnapshot.getBlockSnapshot(world, x, y, z);
+            if (world.func_147465_d(x, y, z, block, direction, 3)) {
+                if (ForgeEventFactory.onPlayerBlockPlace(player, before, ForgeDirection.UP).isCanceled()) {
+                    before.restore(true, false);
+                } else if (!player.field_71075_bZ.field_75098_d) {
+                    if (--stack.field_77994_a == 0) player.field_71071_by.func_70299_a(player.field_71071_by.field_70461_c, null);
+                    player.field_71069_bz.func_75142_b();
+                }
             }
         }
         return true;
