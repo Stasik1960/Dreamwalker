@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Модели оружия · DreamWalker</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">DW</span><div><strong>Модели оружия</strong><span class="brand-sub">Редактор DreamWalker</span></div></div>
+    <div class="top-actions"><span id="draft-status" role="status"></span><button id="export" class="primary">Скачать изменения</button></div>
+  </header>
+  <main class="workspace">
+    <aside class="catalog panel">
+      <div class="catalog-head"><div><p class="eyebrow">КАТАЛОГ</p><h1>Модели <span id="item-count"></span></h1></div></div>
+      <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Найти модель" autocomplete="off" aria-label="Найти модель"></label>
+      <div class="pack-tabs" role="group" aria-label="Набор моделей"><button data-pack="all" class="active">Все</button><button data-pack="west">Дикий Запад</button><button data-pack="hmg">HandmadeGuns</button><button data-pack="tech">TechGuns</button><button data-pack="kmrp">KMRP</button></div><div class="filters"><select id="state-filter" aria-label="Состояние модели"><option value="">Все модели</option><option value="changed">Изменённые</option><option value="removed">На удаление</option></select></div>
+      <div id="list" class="model-list" role="listbox" aria-label="Модели"></div>
+      <div id="list-empty" class="empty-list" hidden>Модели не найдены</div>
+    </aside>
+    <section class="viewer-column">
+      <div class="viewer-head">
+        <div><p class="eyebrow" id="item-pack">ВЫБЕРИТЕ МОДЕЛЬ</p><h2 id="item-name">Просмотр модели</h2></div>
+        <button id="remove" class="danger" disabled>Пометить на удаление</button>
+      </div>
+      <div class="view-toolbar">
+        <div class="tabs" role="group" aria-label="Режим просмотра"><button data-mode="model" class="active">Отдельно</button><button data-mode="first">От первого лица</button><button data-mode="third">От третьего лица</button></div>
+        <div class="tabs" role="group" aria-label="Положение"><button data-pose="relaxed" class="active">Опущено</button><button data-pose="raised">Поднято</button></div><div class="camera-tools"><button id="wrist" class="subtle" hidden>К кисти</button><button id="frame" class="subtle">В центр</button></div>
+      </div>
+      <div id="viewport" class="viewport" aria-label="Трёхмерный просмотр">
+        <div class="viewport-grid"></div>
+        <div id="loading" class="viewport-message">Выберите модель в каталоге</div>
+        <div class="view-hint">Вращение мышью · приближение колёсиком</div>
+        <div id="mode-label" class="mode-label">МОДЕЛЬ</div>
+      </div>
+      <p id="warning" class="warning" hidden></p>
+      <div class="viewer-foot"><span id="source"></span><span id="selection-status"></span></div>
+    </section>
+    <aside class="inspector panel">
+      <div class="inspector-head"><p class="eyebrow">НАСТРОЙКА</p><h2>Положение модели</h2><p id="context-help">Изменения применяются к выбранному виду.</p></div>
+      <div id="transform-fields"></div>
+      <div class="inspector-actions"><button id="reset-mode" class="subtle" disabled>Вернуть исходное положение</button></div>
+      <div class="export-note"><span class="note-icon">↗</span><p>Скачайте файл изменений и отправьте его для применения к моду.</p></div>
+    </aside>
+  </main>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script src="vendor/three.min.js"></script>
+  <script src="catalog.js"></script>
+  <script src="textures.js"></script>
+  <script src="pose-scene.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
