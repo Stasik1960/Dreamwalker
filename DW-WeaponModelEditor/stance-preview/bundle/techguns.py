@@ -108,7 +108,8 @@ def stage(addon, assets_jar, manifest_path, capture_manifest):
         required_renderers = selected_classes | {'RenderGunBase','RenderGunAkimbo','RenderGrenade'}
         model_names = {entry['modelClass'].replace('.','/').removeprefix(TECH+'models/') for entry in manifest_rows}
         model_names |= {entry['nestedModelClass'].split('.')[-1] for entry in manifest_rows if entry.get('nestedModelClass')}
-        model_names.add('ModelMultipart')
+        # DWTechModel directly references these classes even with a filtered catalog.
+        model_names.update(('ModelMultipart', 'ModelAkimbo', 'ModelFragGrenade', 'ModelModel'))
         entries = [p for p in choices if p.endswith('.class') and p.startswith(TECH) and (
             (p.startswith(TECH+'models/') and p.removeprefix(TECH+'models/').split('$')[0].removesuffix('.class') in model_names)
             or (p.startswith(TECH+'renderer/item/') and Path(p).stem.split('$')[0] in required_renderers)
