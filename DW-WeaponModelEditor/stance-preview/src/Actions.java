@@ -16,6 +16,7 @@ import net.minecraft.entity.projectile.EntityArrow;
 import net.minecraft.util.Vec3;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.World;
 import handmadeguns.items.guns.HMGItem_Unified_Guns;
 
 public final class Actions {
@@ -41,10 +42,30 @@ public final class Actions {
         final ItemStack stack; final int slot; final long release;
         PendingBow(ItemStack s,int i,long t) { stack=s; slot=i; release=t; }
     }
-    private static void arrow(EntityPlayerMP p) {
-        EntityArrow arrow = new EntityArrow(p.field_70170_p,p,1.0F);
+    private static void arrow(EntityPlayerMP p, ItemStack stack) {
+        World world = p.field_70170_p;
+        EntityArrow arrow = new EntityArrow(world,p,1.0F);
         arrow.field_70251_a=0;
-        p.field_70170_p.func_72838_d(arrow);
+        if (world.func_72838_d(arrow) && !playShotSound(p, stack, Sample.entry(stack))) {
+            float pitch = 1.0F / (world.field_73012_v.nextFloat() * 0.4F + 1.2F) + 0.5F;
+            world.func_72956_a(p, "random.bow", 1.0F, pitch);
+        }
+    }
+
+    private static boolean playShotSound(EntityPlayerMP p, ItemStack stack, Catalog entry) {
+        if (stack.func_77973_b() instanceof HMGItem_Unified_Guns) {
+            HMGItem_Unified_Guns gun = (HMGItem_Unified_Guns) stack.func_77973_b();
+            String sound = gun.gunInfo.soundbase;
+            if (sound != null && !sound.isEmpty()) {
+                p.field_70170_p.func_72956_a(p, sound, gun.gunInfo.soundbaselevel, gun.gunInfo.soundspeed);
+                return true;
+            }
+        }
+        if (entry.isTechGun() && !entry.fireSound.isEmpty()) {
+            p.field_70170_p.func_72956_a(p, entry.fireSound, 1.0F, 1.0F);
+            return true;
+        }
+        return false;
     }
     private static void throwItem(EntityPlayerMP p, ItemStack stack) {
         ItemStack thrown=stack.func_77946_l(); thrown.field_77994_a=1;
@@ -93,7 +114,7 @@ public final class Actions {
         for (Iterator<Map.Entry<EntityPlayerMP, PendingBow>> it=bows.entrySet().iterator();it.hasNext();) {
             Map.Entry<EntityPlayerMP, PendingBow> entry=it.next(); EntityPlayerMP p=entry.getKey(); PendingBow b=entry.getValue();
             if (p.field_70128_L || p.field_71071_by.field_70461_c!=b.slot || p.func_70694_bm()!=b.stack || !Sample.raised(b.stack)) { it.remove(); continue; }
-            if (p.field_70170_p.func_82737_E()>=b.release) { arrow(p); it.remove(); }
+            if (p.field_70170_p.func_82737_E()>=b.release) { arrow(p, b.stack); it.remove(); }
         }
     }
     private void accept(Request r) {
@@ -123,18 +144,19 @@ public final class Actions {
         n.func_74772_a("DWActionStart",now);
         if(r.kind==1) {
             if (bow(entry)) bows.put(p,new PendingBow(s,r.slot,now+BOW_RELEASE_TICK));
-            else if (crossbow(entry)) arrow(p);
-            else if (throwable(entry)) throwItem(p,s);
-            else { ActionProjectile a=new ActionProjectile(p.field_70170_p,p); p.field_70170_p.func_72838_d(a); }
-            if(s.func_77973_b() instanceof HMGItem_Unified_Guns){HMGItem_Unified_Guns gun=(HMGItem_Unified_Guns)s.func_77973_b(); if(gun.gunInfo.soundbase!=null&&!gun.gunInfo.soundbase.isEmpty())p.field_70170_p.func_72956_a(p,gun.gunInfo.soundbase,gun.gunInfo.soundbaselevel,gun.gunInfo.soundspeed);}
+            else if (crossbow(entry)) arrow(p, s);
+            else {
+                if (throwable(entry)) throwItem(p,s);
+                else { ActionProjectile a=new ActionProjectile(p.field_70170_p,p); p.field_70170_p.func_72838_d(a); }
+                playShotSound(p, s, entry);
+            }
         } else if(s.func_77973_b() instanceof HMGItem_Unified_Guns) {
             HMGItem_Unified_Guns gun=(HMGItem_Unified_Guns)s.func_77973_b();
             if(gun.gunInfo.soundre!=null&&gun.gunInfo.soundre.length>0&&gun.gunInfo.soundre[0]!=null&&!gun.gunInfo.soundre[0].isEmpty())
                 p.field_70170_p.func_72956_a(p,gun.gunInfo.soundre[0],gun.gunInfo.soundrelevel,gun.gunInfo.soundrespeed);
         }
-        if (entry.isTechGun()) {
-            String sound = r.kind == 1 ? entry.fireSound : entry.reloadSound;
-            if (!sound.isEmpty()) p.field_70170_p.func_72956_a(p, sound, 1f, 1f);
+        if (r.kind == 2 && entry.isTechGun() && !entry.reloadSound.isEmpty()) {
+            p.field_70170_p.func_72956_a(p, entry.reloadSound, 1f, 1f);
         }
         p.field_71069_bz.func_75142_b();
     }
